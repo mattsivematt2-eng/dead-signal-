@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#090d0c">
+<title>DEAD SIGNAL — Outpost Siege</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090d0c;color:#e9eee8;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+#game{display:block;width:100vw;height:100dvh;background:#18232a;image-rendering:auto}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 4px #000}
+.top{position:absolute;top:max(12px,env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start}
+.panel{background:#07100dcc;border:1px solid #a7b6a333;border-radius:10px;padding:8px 12px;backdrop-filter:blur(5px)}
+.kicker{font-size:9px;letter-spacing:2px;color:#aab8a8}.big{font-size:21px;font-weight:900;line-height:1.1}.small{font-size:11px;color:#c3cabe}
+#ammo{position:absolute;right:16px;bottom:125px;text-align:right}.ammoNum{font-size:32px;font-weight:900;letter-spacing:-1px}
+#healthWrap{position:absolute;left:16px;bottom:128px;width:135px}.bar{height:8px;background:#252b27;border-radius:8px;overflow:hidden;margin-top:5px}.fill{height:100%;background:#c34b3e;width:100%;transition:width .15s}
+#cross{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);font-size:28px;color:#e9eee8bb;font-weight:200}
+#message{position:absolute;top:22%;width:100%;text-align:center;font-size:13px;letter-spacing:2px;color:#f0dca5;font-weight:800}
+#controls{position:fixed;inset:0;pointer-events:none}
+#stick{pointer-events:auto;position:absolute;left:22px;bottom:24px;width:116px;height:116px;border-radius:50%;background:#b7c3b322;border:2px solid #dbe6d344;touch-action:none}
+#nub{position:absolute;width:48px;height:48px;left:32px;top:32px;border-radius:50%;background:#dce8dc66;border:1px solid #fff7}
+.actions{pointer-events:auto;position:absolute;right:18px;bottom:25px;display:grid;grid-template-columns:64px 76px;grid-template-rows:64px 48px;gap:10px;align-items:center}
+.action{border:1px solid #e5eee766;background:#15201dcc;color:white;border-radius:50%;font-weight:900;font-size:11px;touch-action: manipulation;box-shadow:0 4px 14px #0008}
+#fire{width:76px;height:76px;background:#8d302dcc;border-color:#e69a7a99;font-size:13px;grid-column:2;grid-row:1}
+#reload{width:60px;height:60px;grid-column:1;grid-row:1}
+#buy{border-radius:12px;width:100%;height:42px;grid-column:1/3;grid-row:2;font-size:10px}
+#startScreen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#07100dcc,#07100df2),radial-gradient(ellipse at center,#435044,#080c0b);z-index:5;padding:24px}
+.card{width:min(430px,100%);border:1px solid #aeb9a344;background:#0b1210ee;padding:26px;border-radius:18px;box-shadow:0 20px 80px #000b}
+.logo{font-size:clamp(36px,10vw,54px);font-weight:1000;letter-spacing:-3px;line-height:.95;color:#e8e9dc}.logo span{color:#b34a3e}
+.tag{color:#aeb9a4;letter-spacing:3px;font-size:10px;margin:12px 0 22px}
+.card p{font-size:13px;line-height:1.6;color:#c4cdc2}
+#start{width:100%;border:0;border-radius:9px;padding:16px;background:#a94437;color:white;font-size:15px;font-weight:900;letter-spacing:1px;margin-top:12px}
+.tip{font-size:10px!important;color:#859187!important}
+#endScreen{display:none;position:fixed;inset:0;background:#050807eF;z-index:6;align-items:center;justify-content:center;padding:24px}
+@media (min-width:800px){#stick{left:calc(50% - 330px)}.actions{right:calc(50% - 330px)}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div class="top">
+  <div class="panel"><div class="kicker">DEAD SIGNAL</div><div class="big" id="round">ROUND 1</div><div class="small" id="remaining">HOSTILES: 5</div></div>
+  <div class="panel" style="text-align:right"><div class="kicker">SALVAGE</div><div class="big" id="score">0</div><div class="small">POINTS</div></div>
+ </div>
+ <div id="cross">+</div><div id="message">SURVIVE THE NIGHT</div>
+ <div id="healthWrap" class="panel"><div class="kicker">VITALS</div><b id="healthText">100</b><div class="bar"><div class="fill" id="health"></div></div></div>
+ <div id="ammo" class="panel"><div class="kicker">TACTICAL SIDEARM</div><div class="ammoNum"><span id="clip">12</span><span style="font-size:15px;color:#9da99b"> / <span id="reserve">60</span></span></div><div class="small" id="gunStatus">READY</div></div>
+</div>
+<div id="controls">
+ <div id="stick"><div id="nub"></div></div>
+ <div class="actions"><button class="action" id="reload">RELOAD</button><button class="action" id="fire">FIRE</button><button class="action" id="buy">BUY AMMO · 250</button></div>
+</div>
+<div id="startScreen"><div class="card">
+ <div class="logo">DEAD<span><br>SIGNAL</span></div><div class="tag">NIGHTFALL SURVIVAL PROTOCOL</div>
+ <p>The outpost has fallen. Fight through a ruined military compound under moonlight. Keep moving, reload carefully and survive each incoming wave.</p>
+ <p><b>CONTROLS</b><br>Left stick: move · Drag right side: aim<br>FIRE: shoot · RELOAD: refill magazine<br>BUY AMMO: spend salvage between waves</p>
+ <button id="start" type="button">DEPLOY</button><p class="tip">Designed for touchscreens. Also supports WASD / arrow keys and mouse on desktop.</p>
+ </div></div>
+<div id="endScreen"><div class="card" style="text-align:center"><div class="kicker">SIGNAL LOST</div><div class="logo" style="font-size:42px;margin:12px 0">YOU FELL</div><p id="stats"></p><button id="restart" style="width:100%;padding:15px;background:#a94437;color:white;border:0;border-radius:9px;font-weight:900">TRY AGAIN</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,dpr,playing=false,last=0,player={x:0,y:0,a:0,hp:100},zombies=[],round=1,score=0,clip=12,reserve=60,reloading=false,reloadEnd=0,reloadStart=0,spawnLeft=5,spawnTimer=0,fireCd=0,damageCd=0,keys={},joy={x:0,y:0},lookTouch=null,flash=0,kills=0,walkClock=0,damageFlash=0;
+const map=[
+"1111111111111111",
+"1000000000000001",
+"1000000000000001",
+"1000110001100001",
+"1000110001100001",
+"1000000000000001",
+"1000000000000001",
+"1011000000110001",
+"1011000000110001",
+"1000000000000001",
+"1000000000000001",
+"1000110001100001",
+"1000110001100001",
+"1000000000000001",
+"1000000000000001",
+"1111111111111111"];
+const tile=(x,y)=>{let ix=Math.floor(x),iy=Math.floor(y);return map[iy]?.[ix]!=='0'};
+function resize(){dpr=Math.min(devicePixelRatio||1,1.7);W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+function reset(){document.getElementById('message').textContent='OUTPOST ACTIVE · INCOMING';player={x:2.5,y:2.5,a:0,hp:100};round=1;score=0;clip=12;reserve=60;kills=0;spawnLeft=5;zombies=[];spawnTimer=0;playing=true;reloading=false;document.getElementById('startScreen').style.display='none';document.getElementById('endScreen').style.display='none';document.getElementById('message').textContent='SURVIVE THE NIGHT';}
+function spawn(){let spots=[[13.3,2.5],[13.4,13.3],[2.5,13.3],[8,13.3],[13.3,8],[2.5,8]];let s=spots[Math.floor(Math.random()*spots.length)];zombies.push({x:s[0],y:s[1],hp:round>4?2:1,speed:.48+Math.min(round*.035,.35),attack:0,hit:0,phase:Math.random()*6.28})}
+function wallDist(a){let sn=Math.sin(a),cs=Math.cos(a);for(let d=.03;d<18;d+=.035){if(tile(player.x+cs*d,player.y+sn*d))return d}return 18}
+function cast(){
+ const fov=Math.PI/2.85,cols=Math.ceil(W/2),cw=W/cols,depth=[];
+ // Atmospheric sky and ground with a visible moonlit horizon.
+ let sky=ctx.createLinearGradient(0,0,0,H*.56);sky.addColorStop(0,'#111e2a');sky.addColorStop(.72,'#35413d');sky.addColorStop(1,'#68705d');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H*.56);
+ let moonX=W*.78,moonY=H*.17;ctx.fillStyle='#d9dfc4';ctx.beginPath();ctx.arc(moonX,moonY,Math.max(13,W*.022),0,Math.PI*2);ctx.fill();ctx.fillStyle='#26333a';ctx.beginPath();ctx.arc(moonX+7,moonY-4,Math.max(12,W*.02),0,Math.PI*2);ctx.fill();
+ // Distant ruined outpost silhouettes.
+ for(let i=0;i<9;i++){let bx=i*W/8-20,bh=H*(.07+(i%3)*.035);ctx.fillStyle=i%2?'#18231f':'#202b26';ctx.fillRect(bx,H*.48-bh,W*.12,bh);ctx.fillStyle='#b58b55';for(let j=0;j<3;j++)ctx.fillRect(bx+12+j*18,H*.49-bh+12,6,10)}
+ let floor=ctx.createLinearGradient(0,H*.5,0,H);floor.addColorStop(0,'#4b4a3e');floor.addColorStop(.45,'#292c27');floor.addColorStop(1,'#111613');ctx.fillStyle=floor;ctx.fillRect(0,H*.5,W,H*.5);
+ for(let i=0;i<cols;i++){
+  let a=player.a-fov/2+(i/cols)*fov,sn=Math.sin(a),cs=Math.cos(a),d=.03,hitX=0,hitY=0;
+  for(;d<18;d+=.025){let px=player.x+cs*d,py=player.y+sn*d;if(tile(px,py)){hitX=px;hitY=py;break}}
+  let corrected=d*Math.cos(a-player.a);depth[i]=corrected;
+  let h=Math.min(H*1.65,H*.9/(corrected+.08)),top=(H-h)/2;
+  let side=Math.abs((hitX-Math.floor(hitX))-(hitY-Math.floor(hitY)))>.5;
+  let mortar=(Math.floor(hitX*7)+Math.floor(hitY*7))%5===0;
+  let base=side?65:83,light=Math.max(.24,1-corrected*.055);
+  let r=Math.floor((mortar?base-17:base+((Math.floor(hitX*3+hitY*5)%3)*5))*light),g=Math.floor((mortar?base-12:base+7)*light),b=Math.floor((mortar?base-20:base-5)*light);
+  ctx.fillStyle=`rgb(${r},${g},${b})`;ctx.fillRect(i*cw,top,cw+1,h);
+  // Individual brick courses, window recesses and concrete seams.
+  let row=Math.floor((top+h*.5)/Math.max(8,h/9));if(row%2===0){ctx.fillStyle=`rgba(12,17,15,${.18*light})`;ctx.fillRect(i*cw,top+h*.34,cw+1,Math.max(1,h*.012))}
+  let band=((Math.floor(hitX*2)+Math.floor(hitY*2))%4===0);if(band&&h>40){ctx.fillStyle=`rgba(8,12,10,${.25*light})`;ctx.fillRect(i*cw,top+h*.18,cw+1,h*.18);if(i%Math.max(1,Math.floor(26/cw))===0){ctx.fillStyle='#b18a4d';ctx.fillRect(i*cw,top+h*.24,cw+1,h*.035)}}
+  ctx.fillStyle=`rgba(0,0,0,${Math.min(.58,corrected/22)})`;ctx.fillRect(i*cw,0,cw+1,top);ctx.fillRect(i*cw,top+h,cw+1,H-top-h);
+ }
+ // Perspective pavement markings.
+ ctx.strokeStyle='#9c967c22';ctx.lineWidth=1;for(let j=1;j<9;j++){let y=H*.5+(j*j/81)*H*.48;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ return {fov,depth};
+}
+function drawZombie(o){let {z,dist,ang}=o,sx=W/2+(ang/(Math.PI/2.85))*W,scale=H/(dist*1.08),w=scale*.52,h=scale*.98,idx=Math.max(0,Math.min(Math.ceil(W/2)-1,Math.floor(sx/W*Math.ceil(W/2))));if(dist>window.__depth[idx]+.25)return;
+ let t=walkClock*5+z.phase,bob=Math.sin(t)*h*.025,leg=Math.sin(t)*h*.13,arm=Math.cos(t)*h*.10,hit=z.hit>0;
+ ctx.save();ctx.translate(sx,H/2+h*.05+bob);ctx.shadowColor='#000';ctx.shadowBlur=12;
+ // torn coat and torso
+ ctx.fillStyle=hit?'#b7d5a1':'#38483b';ctx.beginPath();ctx.moveTo(-w*.22,-h*.53);ctx.lineTo(w*.20,-h*.53);ctx.lineTo(w*.29,-h*.08);ctx.lineTo(w*.16,-h*.02);ctx.lineTo(-w*.2,-h*.02);ctx.lineTo(-w*.31,-h*.12);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#202b25';ctx.fillRect(-w*.17,-h*.16,w*.14,h*.42);ctx.fillRect(w*.04,-h*.16,w*.14,h*.42);
+ // animated legs
+ ctx.strokeStyle='#202722';ctx.lineWidth=Math.max(2,w*.12);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-w*.1,-h*.05);ctx.lineTo(-w*.13+leg*.55,h*.25);ctx.lineTo(-w*.16+leg,h*.43);ctx.moveTo(w*.1,-h*.05);ctx.lineTo(w*.13-leg*.55,h*.25);ctx.lineTo(w*.16-leg,h*.43);ctx.stroke();
+ // reaching arms
+ ctx.strokeStyle=hit?'#a9bf91':'#52604b';ctx.lineWidth=Math.max(2,w*.105);ctx.beginPath();ctx.moveTo(-w*.19,-h*.45);ctx.lineTo(-w*.37-arm,-h*.29);ctx.lineTo(-w*.42-arm,-h*.12);ctx.moveTo(w*.19,-h*.45);ctx.lineTo(w*.36+arm,-h*.29);ctx.lineTo(w*.42+arm,-h*.12);ctx.stroke();
+ // neck and head
+ ctx.fillStyle='#64735a';ctx.fillRect(-w*.065,-h*.61,w*.13,h*.12);ctx.fillStyle=hit?'#c5d5a3':'#78816a';ctx.beginPath();ctx.ellipse(0,-h*.68,w*.20,h*.17,Math.sin(t)*.025,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#1a201b';ctx.fillRect(-w*.105,-h*.70,w*.055,h*.025);ctx.fillRect(w*.05,-h*.70,w*.055,h*.025);ctx.fillStyle='#d75c42';ctx.fillRect(-w*.09,-h*.69,w*.025,h*.018);ctx.fillRect(w*.07,-h*.69,w*.025,h*.018);
+ ctx.restore();}
+function drawWeapon(){let t=reloading?Math.min(1,(performance.now()-reloadStart)/1250):0,drop=reloading?Math.sin(t*Math.PI)*H*.12:0,kick=flash?H*.035:0,x=W*.5,y=H*.94+drop+kick,s=W/390;
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ // arms / sleeve
+ ctx.fillStyle='#202a27';ctx.beginPath();ctx.moveTo(-118,30);ctx.lineTo(-80,-65);ctx.lineTo(-35,-76);ctx.lineTo(-12,10);ctx.lineTo(-60,80);ctx.closePath();ctx.fill();
+ // pistol grip
+ ctx.fillStyle='#171b1a';ctx.beginPath();ctx.moveTo(-18,-75);ctx.lineTo(32,-75);ctx.lineTo(45,12);ctx.lineTo(28,68);ctx.lineTo(-5,68);ctx.lineTo(-22,5);ctx.closePath();ctx.fill();
+ let metal=ctx.createLinearGradient(-25,-150,35,-30);metal.addColorStop(0,'#9aa29a');metal.addColorStop(.25,'#414b49');metal.addColorStop(.55,'#1a2221');metal.addColorStop(1,'#65716b');
+ // slide and barrel
+ ctx.fillStyle=metal;ctx.beginPath();ctx.moveTo(-40,-175);ctx.lineTo(43,-175);ctx.lineTo(50,-76);ctx.lineTo(37,-60);ctx.lineTo(-36,-60);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#0a0e0e';ctx.fillRect(-24,-169,52,8);ctx.fillRect(-8,-185,18,12);ctx.fillStyle='#b6c0b3';ctx.fillRect(-34,-158,68,3);
+ // muzzle, sights and slide details
+ ctx.fillStyle='#090d0c';ctx.fillRect(-12,-184,25,13);ctx.fillStyle='#79857d';ctx.fillRect(-4,-190,9,8);ctx.fillStyle='#202927';ctx.fillRect(-29,-125,56,5);ctx.fillRect(-29,-112,56,3);
+ // trigger guard
+ ctx.strokeStyle='#9ca59a';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,-55,19,0,Math.PI);ctx.stroke();
+ // magazine drops during reload, then returns
+ let magY=reloading?Math.sin(t*Math.PI)*55:0;ctx.fillStyle='#111716';ctx.beginPath();ctx.moveTo(-18,-65+magY);ctx.lineTo(22,-65+magY);ctx.lineTo(17,27+magY);ctx.lineTo(-12,27+magY);ctx.closePath();ctx.fill();ctx.fillStyle='#59645d';ctx.fillRect(-10,-55+magY,23,4);
+ // hand around grip
+ ctx.fillStyle='#9a765c';ctx.beginPath();ctx.moveTo(-35,-35);ctx.lineTo(-9,-52);ctx.lineTo(25,-35);ctx.lineTo(34,16);ctx.lineTo(5,34);ctx.lineTo(-26,13);ctx.closePath();ctx.fill();ctx.fillStyle='#b38d6b';ctx.fillRect(-24,-22,47,8);
+ if(flash){ctx.fillStyle='#ffe6a0';ctx.beginPath();ctx.moveTo(-8,-194);ctx.lineTo(-28,-225);ctx.lineTo(0,-215);ctx.lineTo(24,-235);ctx.lineTo(14,-195);ctx.closePath();ctx.fill()}
+ ctx.restore();}
+function render(){
+ let {fov,depth}=cast();window.__depth=depth;
+ let visible=zombies.map(z=>{let dx=z.x-player.x,dy=z.y-player.y,dist=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)-player.a;while(ang>Math.PI)ang-=Math.PI*2;while(ang< -Math.PI)ang+=Math.PI*2;return {z,dist,ang}}).filter(o=>Math.abs(o.ang)<fov*.72&&o.dist>.2).sort((a,b)=>b.dist-a.dist);
+ visible.forEach(drawZombie);drawWeapon();
+ let g=ctx.createRadialGradient(W/2,H/2,H*.24,W/2,H/2,H*.82);g.addColorStop(0,'transparent');g.addColorStop(1,'#0007');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ if(damageFlash>0){ctx.fillStyle=`rgba(160,25,18,${damageFlash*.22})`;ctx.fillRect(0,0,W,H)}
+}
+function update(dt){if(!playing)return;fireCd=Math.max(0,fireCd-dt);damageCd=Math.max(0,damageCd-dt);flash=Math.max(0,flash-dt*5);walkClock+=dt;damageFlash=Math.max(0,damageFlash-dt*2.5);
+if(reloading&&performance.now()>reloadEnd){let n=Math.min(12-clip,reserve);clip+=n;reserve-=n;reloading=false;document.getElementById('gunStatus').textContent='READY'}
+let forward=joy.y,side=joy.x; if(keys.w||keys.ArrowUp)forward=1;if(keys.s||keys.ArrowDown)forward=-1;if(keys.a||keys.ArrowLeft)side=-1;if(keys.d||keys.ArrowRight)side=1;
+let speed=2.3,dx=(Math.cos(player.a)*forward-Math.sin(player.a)*side)*speed*dt,dy=(Math.sin(player.a)*forward+Math.cos(player.a)*side)*speed*dt;
+if(!tile(player.x+dx,player.y))player.x+=dx;if(!tile(player.x,player.y+dy))player.y+=dy;
+spawnTimer-=dt;if(spawnLeft>0&&spawnTimer<=0){spawn();spawnLeft--;spawnTimer=Math.max(.65,2.2-round*.09)}
+zombies.forEach(z=>{let dx=player.x-z.x,dy=player.y-z.y,d=Math.hypot(dx,dy);if(d>.62){let vx=dx/d*z.speed*dt,vy=dy/d*z.speed*dt;if(!tile(z.x+vx,z.y))z.x+=vx;if(!tile(z.x,z.y+vy))z.y+=vy}else if(damageCd<=0){player.hp-=10;damageFlash=1;damageCd=.7;document.getElementById('message').textContent='YOU ARE TAKING DAMAGE';if(player.hp<=0)gameOver()}z.hit=Math.max(0,z.hit-dt)});
+zombies=zombies.filter(z=>z.hp>0);
+if(spawnLeft===0&&zombies.length===0){round++;spawnLeft=5+round*2;spawnTimer=1.4;player.hp=Math.min(100,player.hp+15);score+=100;document.getElementById('message').textContent='WAVE CLEARED · +100 SALVAGE';}
+sync()}
+function sync(){document.getElementById('round').textContent='ROUND '+round;document.getElementById('remaining').textContent='HOSTILES: '+(spawnLeft+zombies.length);document.getElementById('score').textContent=score;document.getElementById('clip').textContent=clip;document.getElementById('reserve').textContent=reserve;document.getElementById('health').style.width=Math.max(0,player.hp)+'%';document.getElementById('healthText').textContent=Math.max(0,player.hp)}
+function shoot(){if(!playing||fireCd>0||reloading)return;if(clip<=0){document.getElementById('gunStatus').textContent='EMPTY · RELOAD';return}clip--;fireCd=.24;flash=1;let target=null,best=.13;zombies.forEach(z=>{let dx=z.x-player.x,dy=z.y-player.y,d=Math.hypot(dx,dy),a=Math.atan2(dy,dx)-player.a;while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;if(Math.abs(a)<best&&d<10&&!lineBlocked(z.x,z.y)){best=Math.abs(a);target=z}});if(target){target.hp--;target.hit=.12;if(target.hp<=0){score+=60;kills++;document.getElementById('message').textContent='+'+60+' SALVAGE'}}sync()}
+function lineBlocked(x,y){let d=Math.hypot(x-player.x,y-player.y),steps=Math.ceil(d*12);for(let i=1;i<steps;i++){let t=i/steps;if(tile(player.x+(x-player.x)*t,player.y+(y-player.y)*t))return true}return false}
+function reload(){if(!playing||reloading||clip===12||reserve<=0)return;reloading=true;reloadStart=performance.now();reloadEnd=reloadStart+1250;document.getElementById('gunStatus').textContent='RELOADING…'}
+function buy(){if(!playing)return;if(score>=250){score-=250;reserve+=24;document.getElementById('message').textContent='AMMO RESTOCKED';sync()}else document.getElementById('message').textContent='NEED 250 SALVAGE'}
+function gameOver(){playing=false;document.getElementById('endScreen').style.display='flex';document.getElementById('stats').textContent=`You reached round ${round}, eliminated ${kills} infected and collected ${score} salvage.`}
+function loop(t){let dt=Math.min((t-last)/1000,.04);last=t;if(playing)update(dt);render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+const startButton=document.getElementById('start');
+startButton.addEventListener('click', (event)=>{event.preventDefault(); reset();});
+startButton.addEventListener('pointerup', (event)=>{if(!playing){event.preventDefault();reset();}}, {passive:false});document.getElementById('restart').onclick=reset;document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});document.getElementById('reload').onclick=reload;document.getElementById('buy').onclick=buy;
+let stick=document.getElementById('stick'),nub=document.getElementById('nub'),sid=null;
+stick.addEventListener('pointerdown',e=>{sid=e.pointerId;stick.setPointerCapture(sid);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===sid)moveStick(e)});function moveStick(e){let r=stick.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2),m=Math.hypot(x,y),max=42;if(m>max){x=x/m*max;y=y/m*max}joy.x=x/max;joy.y=-y/max;nub.style.transform=`translate(${x}px,${y}px)`}function releaseStick(e){if(e.pointerId===sid){sid=null;joy={x:0,y:0};nub.style.transform='translate(0,0)'}}stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointercancel',releaseStick);
+canvas.addEventListener('pointerdown',e=>{if(e.clientX>W*.43){lookTouch={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)}});canvas.addEventListener('pointermove',e=>{if(lookTouch&&lookTouch.id===e.pointerId){player.a+=(e.clientX-lookTouch.x)*.006;lookTouch.x=e.clientX;lookTouch.y=e.clientY}});canvas.addEventListener('pointerup',e=>{if(lookTouch?.id===e.pointerId)lookTouch=null});canvas.addEventListener('pointercancel',()=>lookTouch=null);
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' '){e.preventDefault();shoot()}if(e.key.toLowerCase()==='r')reload()});addEventListener('keyup',e=>keys[e.key]=false);canvas.addEventListener('click',()=>{if(playing&&W>700)shoot()});
+})();
+</script>
+</body></html>
