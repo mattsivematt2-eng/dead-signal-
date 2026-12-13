@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#090d0c">
+<title>DEAD SIGNAL — Survival</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090d0c;color:#e9eee8;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+#game{display:block;width:100vw;height:100dvh;background:#111}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 4px #000}
+.top{position:absolute;top:max(12px,env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start}
+.panel{background:#07100dcc;border:1px solid #a7b6a333;border-radius:10px;padding:8px 12px;backdrop-filter:blur(5px)}
+.kicker{font-size:9px;letter-spacing:2px;color:#aab8a8}.big{font-size:21px;font-weight:900;line-height:1.1}.small{font-size:11px;color:#c3cabe}
+#ammo{position:absolute;right:16px;bottom:125px;text-align:right}.ammoNum{font-size:32px;font-weight:900;letter-spacing:-1px}
+#healthWrap{position:absolute;left:16px;bottom:128px;width:135px}.bar{height:8px;background:#252b27;border-radius:8px;overflow:hidden;margin-top:5px}.fill{height:100%;background:#c34b3e;width:100%;transition:width .15s}
+#cross{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);font-size:28px;color:#e9eee8bb;font-weight:200}
+#message{position:absolute;top:22%;width:100%;text-align:center;font-size:13px;letter-spacing:2px;color:#f0dca5;font-weight:800}
+#controls{position:fixed;inset:0;pointer-events:none}
+#stick{pointer-events:auto;position:absolute;left:22px;bottom:24px;width:116px;height:116px;border-radius:50%;background:#b7c3b322;border:2px solid #dbe6d344;touch-action:none}
+#nub{position:absolute;width:48px;height:48px;left:32px;top:32px;border-radius:50%;background:#dce8dc66;border:1px solid #fff7}
+.actions{pointer-events:auto;position:absolute;right:18px;bottom:25px;display:grid;grid-template-columns:64px 76px;grid-template-rows:64px 48px;gap:10px;align-items:center}
+.action{border:1px solid #e5eee766;background:#15201dcc;color:white;border-radius:50%;font-weight:900;font-size:11px;touch-action: manipulation;box-shadow:0 4px 14px #0008}
+#fire{width:76px;height:76px;background:#8d302dcc;border-color:#e69a7a99;font-size:13px;grid-column:2;grid-row:1}
+#reload{width:60px;height:60px;grid-column:1;grid-row:1}
+#buy{border-radius:12px;width:100%;height:42px;grid-column:1/3;grid-row:2;font-size:10px}
+#startScreen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#07100dcc,#07100df2),radial-gradient(ellipse at center,#435044,#080c0b);z-index:5;padding:24px}
+.card{width:min(430px,100%);border:1px solid #aeb9a344;background:#0b1210ee;padding:26px;border-radius:18px;box-shadow:0 20px 80px #000b}
+.logo{font-size:clamp(36px,10vw,54px);font-weight:1000;letter-spacing:-3px;line-height:.95;color:#e8e9dc}.logo span{color:#b34a3e}
+.tag{color:#aeb9a4;letter-spacing:3px;font-size:10px;margin:12px 0 22px}
+.card p{font-size:13px;line-height:1.6;color:#c4cdc2}
+#start{width:100%;border:0;border-radius:9px;padding:16px;background:#a94437;color:white;font-size:15px;font-weight:900;letter-spacing:1px;margin-top:12px}
+.tip{font-size:10px!important;color:#859187!important}
+#endScreen{display:none;position:fixed;inset:0;background:#050807eF;z-index:6;align-items:center;justify-content:center;padding:24px}
+@media (min-width:800px){#stick{left:calc(50% - 330px)}.actions{right:calc(50% - 330px)}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div class="top">
+  <div class="panel"><div class="kicker">DEAD SIGNAL</div><div class="big" id="round">ROUND 1</div><div class="small" id="remaining">HOSTILES: 5</div></div>
+  <div class="panel" style="text-align:right"><div class="kicker">SALVAGE</div><div class="big" id="score">0</div><div class="small">POINTS</div></div>
+ </div>
+ <div id="cross">+</div><div id="message">SURVIVE THE NIGHT</div>
+ <div id="healthWrap" class="panel"><div class="kicker">VITALS</div><b id="healthText">100</b><div class="bar"><div class="fill" id="health"></div></div></div>
+ <div id="ammo" class="panel"><div class="kicker">SERVICE PISTOL</div><div class="ammoNum"><span id="clip">12</span><span style="font-size:15px;color:#9da99b"> / <span id="reserve">60</span></span></div><div class="small" id="gunStatus">READY</div></div>
+</div>
+<div id="controls">
+ <div id="stick"><div id="nub"></div></div>
+ <div class="actions"><button class="action" id="reload">RELOAD</button><button class="action" id="fire">FIRE</button><button class="action" id="buy">BUY AMMO · 250</button></div>
+</div>
+<div id="startScreen"><div class="card">
+ <div class="logo">DEAD<span><br>SIGNAL</span></div><div class="tag">NIGHTFALL SURVIVAL PROTOCOL</div>
+ <p>The outpost has fallen. Hold the courtyard, keep moving and make every shot count. Each wave brings more infected.</p>
+ <p><b>CONTROLS</b><br>Left stick: move · Drag right side: aim<br>FIRE: shoot · RELOAD: refill magazine<br>BUY AMMO: spend salvage between waves</p>
+ <button id="start" type="button">DEPLOY</button><p class="tip">Designed for touchscreens. Also supports WASD / arrow keys and mouse on desktop.</p>
+ </div></div>
+<div id="endScreen"><div class="card" style="text-align:center"><div class="kicker">SIGNAL LOST</div><div class="logo" style="font-size:42px;margin:12px 0">YOU FELL</div><p id="stats"></p><button id="restart" style="width:100%;padding:15px;background:#a94437;color:white;border:0;border-radius:9px;font-weight:900">TRY AGAIN</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,dpr,playing=false,last=0,player={x:0,y:0,a:0,hp:100},zombies=[],round=1,score=0,clip=12,reserve=60,reloading=false,reloadEnd=0,spawnLeft=5,spawnTimer=0,fireCd=0,damageCd=0,keys={},joy={x:0,y:0},lookTouch=null,flash=0,kills=0;
+const map=[
+"1111111111111111",
+"1000000000000001",
+"1000000000000001",
+"1000110001100001",
+"1000110001100001",
+"1000000000000001",
+"1000000000000001",
+"1011000000110001",
+"1011000000110001",
+"1000000000000001",
+"1000000000000001",
+"1000110001100001",
+"1000110001100001",
+"1000000000000001",
+"1000000000000001",
+"1111111111111111"];
+const tile=(x,y)=>{let ix=Math.floor(x),iy=Math.floor(y);return map[iy]?.[ix]!=='0'};
+function resize(){dpr=Math.min(devicePixelRatio||1,1.7);W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+function reset(){document.getElementById('message').textContent='OUTPOST ACTIVE · INCOMING';player={x:2.5,y:2.5,a:0,hp:100};round=1;score=0;clip=12;reserve=60;kills=0;spawnLeft=5;zombies=[];spawnTimer=0;playing=true;reloading=false;document.getElementById('startScreen').style.display='none';document.getElementById('endScreen').style.display='none';document.getElementById('message').textContent='SURVIVE THE NIGHT';}
+function spawn(){let spots=[[13.3,2.5],[13.4,13.3],[2.5,13.3],[8,13.3],[13.3,8],[2.5,8]];let s=spots[Math.floor(Math.random()*spots.length)];zombies.push({x:s[0],y:s[1],hp:round>4?2:1,speed:.48+Math.min(round*.035,.35),attack:0,hit:0})}
+function wallDist(a){let sn=Math.sin(a),cs=Math.cos(a);for(let d=.03;d<18;d+=.035){if(tile(player.x+cs*d,player.y+sn*d))return d}return 18}
+function cast(){let fov=Math.PI/2.9,cols=Math.ceil(W/3),cw=W/cols,depth=[];for(let i=0;i<cols;i++){let a=player.a-fov/2+(i/cols)*fov,d=wallDist(a)*Math.cos(a-player.a);depth[i]=d;let h=Math.min(H*1.4,H*.82/(d+.12));let shade=Math.max(20,100-d*8);ctx.fillStyle=`rgb(${shade*.48},${shade*.62},${shade*.48})`;ctx.fillRect(i*cw,(H-h)/2,cw+1,h);ctx.fillStyle=`rgba(0,0,0,${Math.min(.7,d/13)})`;ctx.fillRect(i*cw,0,cw+1,(H-h)/2);ctx.fillRect(i*cw,(H+h)/2,cw+1,H)}
+return {fov,depth}}
+function render(){ctx.fillStyle='#18221d';ctx.fillRect(0,0,W,H/2);ctx.fillStyle='#282923';ctx.fillRect(0,H/2,W,H/2);
+let {fov,depth}=cast();
+let visible=zombies.map(z=>{let dx=z.x-player.x,dy=z.y-player.y,dist=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)-player.a;while(ang>Math.PI)ang-=Math.PI*2;while(ang< -Math.PI)ang+=Math.PI*2;return {z,dist,ang}}).filter(o=>Math.abs(o.ang)<fov*.7&&o.dist>.2).sort((a,b)=>b.dist-a.dist);
+visible.forEach(o=>{let sx=W/2+(o.ang/fov)*W,scale=H/(o.dist*1.1),w=scale*.48,h=scale*.92,idx=Math.max(0,Math.min(depth.length-1,Math.floor(sx/W*depth.length)));if(o.dist>depth[idx]+.2)return;let y=H/2+h*.04;ctx.save();ctx.translate(sx,y);let hurt=o.z.hit>0;ctx.fillStyle=hurt?'#b8d0a0':'#465b43';ctx.beginPath();ctx.ellipse(0,-h*.62,w*.26,h*.22,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#26372b';ctx.fillRect(-w*.22,-h*.48,w*.44,h*.48);ctx.fillStyle='#172019';ctx.fillRect(-w*.4,-h*.2,w*.18,h*.46);ctx.fillRect(w*.22,-h*.2,w*.18,h*.46);ctx.fillStyle='#c7d5a0';ctx.fillRect(-w*.12,-h*.66,w*.07,h*.035);ctx.fillRect(w*.05,-h*.66,w*.07,h*.035);ctx.restore()});
+ // weapon silhouette
+ let kick=flash?10:0;ctx.fillStyle='#111';ctx.beginPath();ctx.moveTo(W*.42,H);ctx.lineTo(W*.46,H*.83+kick);ctx.lineTo(W*.55,H*.83+kick);ctx.lineTo(W*.61,H);ctx.fill();ctx.fillStyle='#343b36';ctx.fillRect(W*.475,H*.79+kick,W*.09,H*.2);ctx.fillStyle='#68756a';ctx.fillRect(W*.49,H*.77+kick,W*.06,H*.06);
+ if(flash){ctx.fillStyle='#ffe6a3';ctx.beginPath();ctx.arc(W*.52,H*.74,18+Math.random()*10,0,Math.PI*2);ctx.fill()}
+ // vignette
+ let g=ctx.createRadialGradient(W/2,H/2,H*.18,W/2,H/2,H*.8);g.addColorStop(0,'transparent');g.addColorStop(1,'#0009');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+}
+function update(dt){if(!playing)return;fireCd=Math.max(0,fireCd-dt);damageCd=Math.max(0,damageCd-dt);flash=Math.max(0,flash-dt*5);
+if(reloading&&performance.now()>reloadEnd){let n=Math.min(12-clip,reserve);clip+=n;reserve-=n;reloading=false;document.getElementById('gunStatus').textContent='READY'}
+let forward=joy.y,side=joy.x; if(keys.w||keys.ArrowUp)forward=1;if(keys.s||keys.ArrowDown)forward=-1;if(keys.a||keys.ArrowLeft)side=-1;if(keys.d||keys.ArrowRight)side=1;
+let speed=2.3,dx=(Math.cos(player.a)*forward-Math.sin(player.a)*side)*speed*dt,dy=(Math.sin(player.a)*forward+Math.cos(player.a)*side)*speed*dt;
+if(!tile(player.x+dx,player.y))player.x+=dx;if(!tile(player.x,player.y+dy))player.y+=dy;
+spawnTimer-=dt;if(spawnLeft>0&&spawnTimer<=0){spawn();spawnLeft--;spawnTimer=Math.max(.65,2.2-round*.09)}
+zombies.forEach(z=>{let dx=player.x-z.x,dy=player.y-z.y,d=Math.hypot(dx,dy);if(d>.62){let vx=dx/d*z.speed*dt,vy=dy/d*z.speed*dt;if(!tile(z.x+vx,z.y))z.x+=vx;if(!tile(z.x,z.y+vy))z.y+=vy}else if(damageCd<=0){player.hp-=10;damageCd=.7;document.getElementById('message').textContent='YOU ARE TAKING DAMAGE';if(player.hp<=0)gameOver()}z.hit=Math.max(0,z.hit-dt)});
+zombies=zombies.filter(z=>z.hp>0);
+if(spawnLeft===0&&zombies.length===0){round++;spawnLeft=5+round*2;spawnTimer=1.4;player.hp=Math.min(100,player.hp+15);score+=100;document.getElementById('message').textContent='WAVE CLEARED · +100 SALVAGE';}
+sync()}
+function sync(){document.getElementById('round').textContent='ROUND '+round;document.getElementById('remaining').textContent='HOSTILES: '+(spawnLeft+zombies.length);document.getElementById('score').textContent=score;document.getElementById('clip').textContent=clip;document.getElementById('reserve').textContent=reserve;document.getElementById('health').style.width=Math.max(0,player.hp)+'%';document.getElementById('healthText').textContent=Math.max(0,player.hp)}
+function shoot(){if(!playing||fireCd>0||reloading)return;if(clip<=0){document.getElementById('gunStatus').textContent='EMPTY · RELOAD';return}clip--;fireCd=.24;flash=1;let target=null,best=.13;zombies.forEach(z=>{let dx=z.x-player.x,dy=z.y-player.y,d=Math.hypot(dx,dy),a=Math.atan2(dy,dx)-player.a;while(a>Math.PI)a-=Math.PI*2;while(a< -Math.PI)a+=Math.PI*2;if(Math.abs(a)<best&&d<10&&!lineBlocked(z.x,z.y)){best=Math.abs(a);target=z}});if(target){target.hp--;target.hit=.12;if(target.hp<=0){score+=60;kills++;document.getElementById('message').textContent='+'+60+' SALVAGE'}}sync()}
+function lineBlocked(x,y){let d=Math.hypot(x-player.x,y-player.y),steps=Math.ceil(d*12);for(let i=1;i<steps;i++){let t=i/steps;if(tile(player.x+(x-player.x)*t,player.y+(y-player.y)*t))return true}return false}
+function reload(){if(!playing||reloading||clip===12||reserve<=0)return;reloading=true;reloadEnd=performance.now()+1250;document.getElementById('gunStatus').textContent='RELOADING…'}
+function buy(){if(!playing)return;if(score>=250){score-=250;reserve+=24;document.getElementById('message').textContent='AMMO RESTOCKED';sync()}else document.getElementById('message').textContent='NEED 250 SALVAGE'}
+function gameOver(){playing=false;document.getElementById('endScreen').style.display='flex';document.getElementById('stats').textContent=`You reached round ${round}, eliminated ${kills} infected and collected ${score} salvage.`}
+function loop(t){let dt=Math.min((t-last)/1000,.04);last=t;if(playing)update(dt);render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+const startButton=document.getElementById('start');
+startButton.addEventListener('click', (event)=>{event.preventDefault(); reset();});
+startButton.addEventListener('pointerup', (event)=>{if(!playing){event.preventDefault();reset();}}, {passive:false});document.getElementById('restart').onclick=reset;document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});document.getElementById('reload').onclick=reload;document.getElementById('buy').onclick=buy;
+let stick=document.getElementById('stick'),nub=document.getElementById('nub'),sid=null;
+stick.addEventListener('pointerdown',e=>{sid=e.pointerId;stick.setPointerCapture(sid);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===sid)moveStick(e)});function moveStick(e){let r=stick.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2),m=Math.hypot(x,y),max=42;if(m>max){x=x/m*max;y=y/m*max}joy.x=x/max;joy.y=-y/max;nub.style.transform=`translate(${x}px,${y}px)`}function releaseStick(e){if(e.pointerId===sid){sid=null;joy={x:0,y:0};nub.style.transform='translate(0,0)'}}stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointercancel',releaseStick);
+canvas.addEventListener('pointerdown',e=>{if(e.clientX>W*.43){lookTouch={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)}});canvas.addEventListener('pointermove',e=>{if(lookTouch&&lookTouch.id===e.pointerId){player.a+=(e.clientX-lookTouch.x)*.006;lookTouch.x=e.clientX;lookTouch.y=e.clientY}});canvas.addEventListener('pointerup',e=>{if(lookTouch?.id===e.pointerId)lookTouch=null});canvas.addEventListener('pointercancel',()=>lookTouch=null);
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' '){e.preventDefault();shoot()}if(e.key.toLowerCase()==='r')reload()});addEventListener('keyup',e=>keys[e.key]=false);canvas.addEventListener('click',()=>{if(playing&&W>700)shoot()});
+})();
+</script>
+</body></html>
